@@ -1,0 +1,26 @@
+{
+  "main_k": 100,
+  "k_values": [
+    20,
+    50,
+    100
+  ],
+  "random_state": 42,
+  "fallback_strategy": "bottom",
+  "candidate_set": "observed_user_item_pairs",
+  "target_aggregation": "max",
+  "evaluation_users": "at_least_one_positive",
+  "metric_aggregation": "macro",
+  "score_order": "descending",
+  "tie_breaker": "item_id_ascending",
+  "validation_prediction_day": 1239,
+  "test_prediction_day": 1274,
+  "history_source": "train_only",
+  "retrain_on_validation": false,
+  "prediction_strategies": {
+    "SVD": "strict",
+    "FunkSVD": "strict",
+    "SVD++": "implicit_bias",
+    "TimeSVD++": "implicit_bias"
+  }
+}
