@@ -8,6 +8,7 @@ data/
 *.json
 *.sqlite
 *.db
+**/.DS_Store
 
 # Model checkpoints, weights, and large binaries (Pickle, Joblib, PyTorch, TF)
 *.pkl
