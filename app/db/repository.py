@@ -1,0 +1,112 @@
+from decimal import Decimal
+from uuid import uuid4
+
+from sqlalchemy import delete, func, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.models import Recommendation
+from app.schemas import StatsResponse
+
+
+async def save_prediction(
+    db: AsyncSession,
+    user_id: int,
+    model_name: str,
+    top_k: int,
+    recommendations: list[str],
+    inference_time_ms: float,
+    response_time_ms: float,
+) -> list[Recommendation]:
+
+    request_id = uuid4()
+    res = []
+    for position, item_id in enumerate(recommendations, start=1):
+        row = Recommendation(
+            request_id=request_id,
+            user_id=Decimal(user_id),
+            model_name=model_name,
+            top_k=top_k,
+            item_id=item_id,
+            position=position,
+            inference_time_ms=inference_time_ms,
+            response_time_ms=response_time_ms,
+        )
+        db.add(row)
+        res.append(row)
+
+    await db.commit()
+
+    return res
+
+
+async def get_history(
+    db: AsyncSession,
+    user_id: int | None = None,
+    model_name: str | None = None,
+    limit: int = 10,
+    offset: int = 0,
+) -> tuple[list[Recommendation], int]:
+
+    filters = []
+    if user_id is not None:
+        filters.append(Recommendation.user_id == Decimal(user_id))
+    if model_name is not None:
+        filters.append(Recommendation.model_name == model_name)
+
+    cnt_all = await db.scalar(select(func.count(Recommendation.id)).where(*filters))
+    recommend = await db.scalars(
+        select(Recommendation)
+        .where(*filters)
+        .order_by(
+            Recommendation.created_at.desc(),
+            Recommendation.request_id,
+            Recommendation.position,
+        )
+        .limit(limit)
+        .offset(offset),
+    )
+
+    return list(recommend.all()), cnt_all or 0
+
+
+async def delete_history(
+    db: AsyncSession,
+    user_id: int | None,
+) -> None:
+
+    query = delete(Recommendation)
+    if user_id is not None:
+        query = query.where(Recommendation.user_id == Decimal(user_id))
+
+    await db.execute(query)
+    await db.commit()
+
+
+async def get_stats(
+    db: AsyncSession,
+    model_name: str | None = None,
+) -> StatsResponse:
+
+    query = text("""
+        SELECT
+            COUNT(DISTINCT request_id) AS total_requests,
+            COUNT(DISTINCT user_id) AS unique_users,
+            COUNT(*) AS total_recommendations,
+            COUNT(DISTINCT item_id) AS unique_items,
+            AVG(inference_time_ms) FILTER (WHERE position = 1) AS avg_inference_ms,
+            PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY inference_time_ms)
+                FILTER (WHERE position = 1) AS p50_inference_ms,
+            PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY inference_time_ms)
+                FILTER (WHERE position = 1) AS p90_inference_ms,
+            AVG(response_time_ms) FILTER (WHERE position = 1) AS avg_response_ms,
+            PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY response_time_ms)
+                FILTER (WHERE position = 1) AS p50_response_ms,
+            PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY response_time_ms)
+                FILTER (WHERE position = 1) AS p90_response_ms
+        FROM recommendations
+        WHERE model_name = :model_name OR :model_name IS NULL
+    """)
+
+    res = await db.execute(query, {"model_name": model_name})
+
+    return StatsResponse.model_validate(res.mappings().one())
