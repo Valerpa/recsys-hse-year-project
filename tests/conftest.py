@@ -1,5 +1,12 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
+
+os.environ.setdefault("SECRET_KEY", "super-secret-dev-key-change-me-at-least-32-bytes")
+os.environ.setdefault("CUSTOMER_PASSWORD", "test-customer-password")
+os.environ.setdefault("ADMIN_PASSWORD", "test-admin-password")
+os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://test:test@localhost:5432/test")
 
 from app.auth import create_access_token
 from app.config import settings
