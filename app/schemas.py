@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import settings
 
@@ -41,10 +41,12 @@ class ForwardResponse(BaseModel):
 
 
 class HistoryItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: int
     user_id: int
     model_name: str
-    item_id: int
+    item_id: str
+    position: int
 
 
 class HistoryListResponse(BaseModel):
@@ -57,3 +59,16 @@ class HistoryListResponse(BaseModel):
 class DeleteResponse(BaseModel):
     deleted: bool
     detail: str
+
+
+class StatsResponse(BaseModel):
+    total_requests: int
+    unique_users: int
+    total_recommendations: int
+    unique_items: int
+    avg_inference_ms: float | None
+    p50_inference_ms: float | None
+    p90_inference_ms: float | None
+    avg_response_ms: float | None
+    p50_response_ms: float | None
+    p90_response_ms: float | None

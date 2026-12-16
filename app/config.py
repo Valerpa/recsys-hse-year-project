@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     APP_HOST: str = "127.0.0.1"
     APP_PORT: int = 8000
 
+    DATABASE_URL: str
+
     SECRET_KEY: str = "super-secret-dev-key-change-me-at-least-32-bytes"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
