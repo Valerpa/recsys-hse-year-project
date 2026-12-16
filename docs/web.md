@@ -83,7 +83,19 @@ uv run python -c "import json; from app.main import app; print(json.dumps(app.op
 
 ---
 
-## 5. Запуск тестов
+## 5. Проверка кода
+
+Запустить по порядку перед push:
+
+```bash
+uv run ruff format .
+uv run ruff check .
+uv run mypy app tests
+```
+
+---
+
+## 6. Запуск тестов
 
 Запуск набора тестов через `pytest`:
 

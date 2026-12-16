@@ -30,7 +30,5 @@ async def login(credentials: LoginRequest) -> Token:
             detail="Incorrect username or password",
         )
 
-    access_token = create_access_token(
-        data={"sub": credentials.username, "role": user["role"]}
-    )
+    access_token = create_access_token(data={"sub": credentials.username, "role": user["role"]})
     return Token(access_token=access_token)

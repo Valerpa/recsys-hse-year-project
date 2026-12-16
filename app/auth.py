@@ -22,7 +22,7 @@ def create_access_token(data: dict[str, Any], expires_delta: timedelta | None = 
 
 
 async def get_current_user(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(security)]
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(security)],
 ) -> TokenData:
     if credentials is None:
         raise HTTPException(
@@ -53,7 +53,7 @@ async def get_current_user(
 
 def require_role(*allowed_roles: str) -> Callable[..., Coroutine[Any, Any, TokenData]]:
     async def role_checker(
-        current_user: Annotated[TokenData, Depends(get_current_user)]
+        current_user: Annotated[TokenData, Depends(get_current_user)],
     ) -> TokenData:
         if current_user.role not in allowed_roles:
             raise HTTPException(
