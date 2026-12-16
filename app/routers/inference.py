@@ -15,12 +15,13 @@ from app.schemas import (
 router = APIRouter(tags=["Inference"])
 
 
-async def get_recsys_service():
-    class DummyRecSysService:
-        async def predict(self, user_id: int, top_k: int, model_name: str) -> list[int]:
-            base = sum(ord(ch) for ch in model_name) % 100
-            return [base + i for i in range(1, top_k + 1)]
+class DummyRecSysService:
+    async def predict(self, user_id: int, top_k: int, model_name: str) -> list[int]:
+        base = sum(ord(ch) for ch in model_name) % 100
+        return [base + i for i in range(1, top_k + 1)]
 
+
+async def get_recsys_service() -> DummyRecSysService:
     return DummyRecSysService()
 
 
@@ -28,7 +29,7 @@ async def get_recsys_service():
 async def forward(
     payload: ForwardRequest,
     current_user: Annotated[TokenData, Depends(get_current_user)],
-    service=Depends(get_recsys_service),
+    service: Annotated[DummyRecSysService, Depends(get_recsys_service)],
 ) -> ForwardResponse:
     items = await service.predict(
         user_id=payload.user_id,
