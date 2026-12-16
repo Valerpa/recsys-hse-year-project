@@ -85,7 +85,20 @@ uv run python -c "import json; from app.main import app; print(json.dumps(app.op
 
 ## 5. Проверка кода
 
-Запустить по порядку перед push:
+Один раз включить pre-commit. Тогда при каждом `git commit`
+автоматически запускаются ruff, mypy и базовые проверки файлов:
+
+```bash
+uv run pre-commit install
+```
+
+Проверки можно запустить руками через pre-commit после установки:
+
+```bash
+uv run pre-commit run --all-files
+```
+
+Без pre-commit те же проверки можно запустить отдельно, по порядку:
 
 ```bash
 uv run ruff format .
