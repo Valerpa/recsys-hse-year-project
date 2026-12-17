@@ -1,14 +1,18 @@
+import json
+from pathlib import Path
+from unittest.mock import AsyncMock, Mock
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.auth import create_access_token
 from app.config import settings
 from app.main import app
-from app.routers.inference import get_recsys_service
+from app.ml.inference import TopPopularModel
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, tmp_path: Path):
     monkeypatch.setattr(settings, "CUSTOMER_USERNAME", "test_customer")
     monkeypatch.setattr(settings, "CUSTOMER_PASSWORD", "test_customer_pass")
     monkeypatch.setattr(settings, "CUSTOMER_ROLE", "customer")
@@ -16,12 +20,45 @@ def client(monkeypatch):
     monkeypatch.setattr(settings, "ADMIN_PASSWORD", "test_admin_pass")
     monkeypatch.setattr(settings, "ADMIN_ROLE", "admin")
     monkeypatch.setattr(settings, "SECRET_KEY", "test-secret-key-at-least-32-bytes-long")
-
-    class MockRecSysService:
-        async def predict(self, user_id: int, top_k: int, model_name: str) -> list[int]:
-            return [101, 102, 103][:top_k]
-
-    app.dependency_overrides[get_recsys_service] = lambda: MockRecSysService()
+    monkeypatch.setattr(
+        "app.main.ensure_artifacts",
+        AsyncMock(),
+    )
+    monkeypatch.setattr(
+        "app.main.load_models",
+        Mock(
+            return_value={
+                "top_popular": TopPopularModel(
+                    item_ids=("item_101", "item_102", "item_103"),
+                ),
+            }
+        ),
+    )
+    monkeypatch.setattr(
+        settings,
+        "ARTIFACTS_DIR",
+        tmp_path,
+    )
+    metadata_path = tmp_path / "top_popular" / "v1" / "metadata.json"
+    metadata_path.parent.mkdir(parents=True, exist_ok=True)
+    metadata_path.write_text(
+        json.dumps(
+            {
+                "model_name": "top_popular",
+                "model_version": "v1",
+                "parameters": {
+                    "top_k": 100,
+                    "aggregation": "unique_users",
+                },
+                "metrics": {
+                    "NDCG@20": 0.015,
+                    "NDCG@50": 0.018,
+                    "NDCG@100": 0.024,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
