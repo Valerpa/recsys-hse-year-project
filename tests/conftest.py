@@ -1,4 +1,5 @@
 import json
+from collections.abc import Generator
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock
 
@@ -12,7 +13,7 @@ from app.ml.inference import TopPopularModel
 
 
 @pytest.fixture
-def client(monkeypatch, tmp_path: Path):
+def client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Generator[TestClient]:
     monkeypatch.setattr(settings, "CUSTOMER_USERNAME", "test_customer")
     monkeypatch.setattr(settings, "CUSTOMER_PASSWORD", "test_customer_pass")
     monkeypatch.setattr(settings, "CUSTOMER_ROLE", "customer")
