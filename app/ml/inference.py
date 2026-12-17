@@ -2,21 +2,14 @@ from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
-
 from scipy.sparse import csr_matrix
-
-from typing import TypeAlias
 
 
 @dataclass(frozen=True)
 class TopPopularModel:
     item_ids: tuple[str, ...]
 
-    def predict(
-        self,
-        user_id: int,
-        top_k: int
-    ) -> list[str]:
+    def predict(self, user_id: int, top_k: int) -> list[str]:
         if top_k <= 0:
             raise ValueError("top_k must be positive")
         return list(self.item_ids[:top_k])
@@ -32,11 +25,7 @@ class SVDModel:
     active_items: NDArray[np.bool_]
     fallback: TopPopularModel
 
-    def predict(
-        self,
-        user_id: int,
-        top_k: int
-    ) -> list[str]:
+    def predict(self, user_id: int, top_k: int) -> list[str]:
         if top_k <= 0:
             raise ValueError("top_k must be positive")
         user_idx = self.user_to_idx.get(user_id)
@@ -64,11 +53,7 @@ class ELSAModel:
     beta: float
     eps: float
 
-    def predict(
-        self,
-        user_id: int,
-        top_k: int
-    ) -> list[str]:
+    def predict(self, user_id: int, top_k: int) -> list[str]:
         if top_k <= 0:
             raise ValueError("top_k must be positive")
         user_idx = self.user_to_idx.get(user_id)
@@ -85,10 +70,7 @@ class ELSAModel:
         k = min(top_k, len(self.item_ids))
         top_indices = np.argpartition(scores, -k)[-k:]
         top_indices = top_indices[np.argsort(-scores[top_indices])]
-        return [
-            self.item_ids[int(idx)]
-            for idx in top_indices
-        ]
+        return [self.item_ids[int(idx)] for idx in top_indices]
 
 
-RecSysModel: TypeAlias = TopPopularModel | SVDModel | ELSAModel
+type RecSysModel = TopPopularModel | SVDModel | ELSAModel

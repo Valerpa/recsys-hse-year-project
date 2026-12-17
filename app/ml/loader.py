@@ -3,19 +3,12 @@ from pathlib import Path
 
 import numpy as np
 import polars as pl
-from scipy.sparse import load_npz
+from scipy.sparse import csr_matrix, load_npz
 
-from .inference import (
-    ELSAModel,
-    RecSysModel,
-    SVDModel,
-    TopPopularModel
-)
+from .inference import ELSAModel, RecSysModel, SVDModel, TopPopularModel
 
 
-def load_top_popular(
-        artifact_dir: Path
-) -> TopPopularModel:
+def load_top_popular(artifact_dir: Path) -> TopPopularModel:
     model_path = artifact_dir / "model.parquet"
     if not model_path.is_file():
         raise FileNotFoundError(f"Model artifact not found: {model_path}")
@@ -35,8 +28,8 @@ def load_top_popular(
 
 
 def load_svd(
-        artifact_dir: Path,
-        fallback: TopPopularModel,
+    artifact_dir: Path,
+    fallback: TopPopularModel,
 ) -> SVDModel:
     user_factors = np.load(artifact_dir / "user_factors.npy", allow_pickle=False)
     item_factors = np.load(artifact_dir / "item_factors.npy", allow_pickle=False)
@@ -63,13 +56,13 @@ def load_svd(
             f"got {active_items.shape}"
         )
     if not np.array_equal(
-            user_mapping["user_idx"].to_numpy(),
-            np.arange(user_mapping.height),
+        user_mapping["user_idx"].to_numpy(),
+        np.arange(user_mapping.height),
     ):
         raise ValueError("Invalid user mapping")
     if not np.array_equal(
-            item_mapping["item_idx"].to_numpy(),
-            np.arange(item_mapping.height),
+        item_mapping["item_idx"].to_numpy(),
+        np.arange(item_mapping.height),
     ):
         raise ValueError("Invalid item mapping")
     if active_users.dtype != np.bool_:
@@ -77,12 +70,7 @@ def load_svd(
     if active_items.dtype != np.bool_:
         raise ValueError("Invalid active items dtype")
 
-    user_to_idx = {
-        user_id: idx
-        for idx, user_id in enumerate(
-            user_mapping["user_id"].to_list()
-        )
-    }
+    user_to_idx = {user_id: idx for idx, user_id in enumerate(user_mapping["user_id"].to_list())}
     item_ids = tuple(item_mapping["item_id"].to_list())
 
     return SVDModel(
@@ -92,18 +80,18 @@ def load_svd(
         item_ids=item_ids,
         active_users=active_users,
         active_items=active_items,
-        fallback=fallback
+        fallback=fallback,
     )
 
 
 def load_elsa(
-        artifact_dir: Path,
-        fallback: TopPopularModel,
+    artifact_dir: Path,
+    fallback: TopPopularModel,
 ) -> ELSAModel:
     item_embeddings = np.load(artifact_dir / "item_embeddings.npy", allow_pickle=False)
     item_popularity = np.load(artifact_dir / "item_popularity.npy", allow_pickle=False)
 
-    user_history = load_npz(artifact_dir / "user_history.npz").tocsr()
+    user_history: csr_matrix = csr_matrix(load_npz(artifact_dir / "user_history.npz"))
 
     user_mapping = pl.read_parquet(artifact_dir / "user_mapping.parquet").sort("user_idx")
     item_mapping = pl.read_parquet(artifact_dir / "item_mapping.parquet").sort("item_idx")
@@ -125,13 +113,13 @@ def load_elsa(
     if user_history.shape != (n_users, n_items):
         raise ValueError("Invalid user history shape")
     if not np.array_equal(
-            user_mapping["user_idx"].to_numpy(),
-            np.arange(n_users),
+        user_mapping["user_idx"].to_numpy(),
+        np.arange(n_users),
     ):
         raise ValueError("Invalid user mapping")
     if not np.array_equal(
-            item_mapping["item_idx"].to_numpy(),
-            np.arange(n_items),
+        item_mapping["item_idx"].to_numpy(),
+        np.arange(n_items),
     ):
         raise ValueError("Invalid item mapping")
     if not np.isfinite(item_embeddings).all():
@@ -139,12 +127,7 @@ def load_elsa(
     if not np.isfinite(item_popularity).all():
         raise ValueError("Invalid item popularity")
 
-    user_to_idx = {
-        user_id: idx
-        for idx, user_id in enumerate(
-            user_mapping["user_id"].to_list()
-        )
-    }
+    user_to_idx = {user_id: idx for idx, user_id in enumerate(user_mapping["user_id"].to_list())}
     item_ids = tuple(item_mapping["item_id"].to_list())
     return ELSAModel(
         item_embeddings=item_embeddings,
@@ -154,7 +137,7 @@ def load_elsa(
         item_ids=item_ids,
         fallback=fallback,
         beta=beta,
-        eps=eps
+        eps=eps,
     )
 
 

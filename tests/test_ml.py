@@ -11,8 +11,8 @@ from scipy.sparse import csr_matrix, save_npz
 from app.ml.inference import RecSysModel
 from app.ml.loader import load_models, load_top_popular
 from app.ml.metrics import ndcg_at_k
-from app.services.prediction import RecSysService
 from app.services.experiments import ExperimentService
+from app.services.prediction import RecSysService
 
 
 @pytest.fixture
@@ -23,66 +23,46 @@ def artifacts_dir(tmp_path: Path) -> Path:
     for directory in (top_dir, svd_dir, elsa_dir):
         directory.mkdir(parents=True)
 
-    pl.DataFrame({
-        "item_id": ["item_c", "item_a", "item_b"],
-        "score": [100, 50, 20]
-    }).write_parquet(top_dir / "model.parquet")
-    user_mapping = pl.DataFrame({
-        "user_id": [10, 20],
-        "user_idx": [0, 1]
-    })
-    item_mapping = pl.DataFrame({
-        "item_id": ["item_a", "item_b", "item_c"],
-        "item_idx": [0, 1, 2]
-    })
+    pl.DataFrame({"item_id": ["item_c", "item_a", "item_b"], "score": [100, 50, 20]}).write_parquet(
+        top_dir / "model.parquet"
+    )
+    user_mapping = pl.DataFrame({"user_id": [10, 20], "user_idx": [0, 1]})
+    item_mapping = pl.DataFrame({"item_id": ["item_a", "item_b", "item_c"], "item_idx": [0, 1, 2]})
     for directory in (svd_dir, elsa_dir):
         user_mapping.write_parquet(directory / "user_mapping.parquet")
         item_mapping.write_parquet(directory / "item_mapping.parquet")
-    np.save(
-        svd_dir / "user_factors.npy",
-        np.array([
-            [1, 0],
-            [0, 1]
-        ], dtype=np.float32)
-    )
-    np.save(
-        svd_dir / "item_factors.npy",
-        np.array([
-            [1, 0],
-            [3, 0],
-            [9, 0]
-        ], dtype=np.float32)
-    )
+    np.save(svd_dir / "user_factors.npy", np.array([[1, 0], [0, 1]], dtype=np.float32))
+    np.save(svd_dir / "item_factors.npy", np.array([[1, 0], [3, 0], [9, 0]], dtype=np.float32))
     np.save(
         svd_dir / "active_users.npy",
-        np.array([True, False],
-                 dtype=np.bool_
-        ),
-
+        np.array([True, False], dtype=np.bool_),
     )
     np.save(
         svd_dir / "active_items.npy",
-        np.array(
-            [True, True, False],
-            dtype=np.bool_
-        ),
+        np.array([True, True, False], dtype=np.bool_),
     )
     np.save(
         elsa_dir / "item_embeddings.npy",
-        np.array([
-            [1, 0],
-            [1, 0],
-            [0, 1],
-        ], dtype=np.float32),
+        np.array(
+            [
+                [1, 0],
+                [1, 0],
+                [0, 1],
+            ],
+            dtype=np.float32,
+        ),
     )
     np.save(
         elsa_dir / "item_popularity.npy",
         np.zeros(3, dtype=np.float64),
     )
-    history = csr_matrix([
-        [1, 0, 0],
-        [0, 0, 0],
-    ], dtype=np.float32)
+    history = csr_matrix(
+        [
+            [1, 0, 0],
+            [0, 0, 0],
+        ],
+        dtype=np.float32,
+    )
     save_npz(elsa_dir / "user_history.npz", history)
 
     parameters = {
@@ -132,7 +112,9 @@ def test_svd_prediction(models: dict[str, RecSysModel]) -> None:
     ]
 
 
-def test_svd_inactive_items(models: dict[str, RecSysModel],) -> None:
+def test_svd_inactive_items(
+    models: dict[str, RecSysModel],
+) -> None:
     recommendations = models["svd"].predict(10, 3)
     assert "item_c" not in recommendations
     assert len(recommendations) == 2
@@ -197,11 +179,14 @@ def test_ndcg_second_position() -> None:
 
 
 def test_ndcg_no_hits() -> None:
-    assert ndcg_at_k(
-        ["item_a", "item_b"],
-        {"item_c"},
-        2,
-    ) == 0.0
+    assert (
+        ndcg_at_k(
+            ["item_a", "item_b"],
+            {"item_c"},
+            2,
+        )
+        == 0.0
+    )
 
 
 def test_prediction_service(
