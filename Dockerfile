@@ -8,7 +8,9 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-install-project --no-dev
 COPY app ./app
 ENV PATH="/app/.venv/bin:$PATH"
-RUN useradd --uid 1000 --no-create-home appuser
+RUN useradd --uid 1000 --no-create-home appuser  \
+    && mkdir -p /app/artifacts  \
+    && chown appuser /app/artifacts
 USER appuser
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
