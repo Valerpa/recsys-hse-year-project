@@ -81,9 +81,7 @@ def test_delete_history_403_for_customer(client, customer_token):
 
 
 def test_delete_history_403_for_unknown_role(client):
-    unknown_role_token = create_access_token(
-        data={"sub": "guest_user", "role": "guest"}
-    )
+    unknown_role_token = create_access_token(data={"sub": "guest_user", "role": "guest"})
     response = client.delete(
         "/history",
         headers={"Authorization": f"Bearer {unknown_role_token}"},
