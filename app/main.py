@@ -34,13 +34,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await repository.save_experiments(db, experiment_service.list_experiments())
 
     app.state.prediction_service = prediction_service
-    app.state.experiment_service = experiment_service
     logger.info("Loaded models: %s", list(models))
     try:
         yield
     finally:
         del app.state.prediction_service
-        del app.state.experiment_service
         logger.info("ML services shut down")
 
 

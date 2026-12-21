@@ -78,5 +78,6 @@ class StatsResponse(BaseModel):
 
 class ExperimentResponse(BaseModel):
     model_name: str
+    model_version: str
     parameters: dict[str, JsonValue]
     metrics: dict[str, float]
