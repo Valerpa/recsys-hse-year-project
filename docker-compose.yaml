@@ -1,3 +1,10 @@
+x-app-common: &app-common
+  image: recsys-api
+  build: .
+  env_file: .env
+  environment: &app-env
+    DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+
 services:
   postgres:
     image: postgres:17
@@ -14,20 +21,26 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+  migrations:
+    <<: *app-common
+    command: [ "alembic", "upgrade", "head" ]
+    depends_on:
+      postgres:
+        condition: service_healthy
   app:
-    image: recsys-api
-    build: .
+    <<: *app-common
     ports:
       - "8000:8000"
-    env_file: .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      <<: *app-env
       ARTIFACTS_DIR: /app/artifacts
     volumes:
       - model_cache:/app/artifacts
     depends_on:
       postgres:
         condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
 
 volumes:
   pgdata:
