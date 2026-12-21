@@ -1,10 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_user
+from app.db import repository
+from app.db.session import get_session
 from app.schemas import ExperimentResponse, TokenData
-from app.services.experiments import ExperimentService
 
 router = APIRouter(
     prefix="/experiments",
@@ -12,52 +14,31 @@ router = APIRouter(
 )
 
 
-async def get_experiment_service(
-    request: Request,
-) -> ExperimentService:
-    service = getattr(
-        request.app.state,
-        "experiment_service",
-        None,
-    )
-
-    if not isinstance(service, ExperimentService):
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Experiment service is not initialized",
-        )
-
-    return service
-
-
 @router.get("", response_model=list[ExperimentResponse])
 async def list_experiments(
     current_user: Annotated[TokenData, Depends(get_current_user)],
-    service: Annotated[
-        ExperimentService,
-        Depends(get_experiment_service),
-    ],
+    db: Annotated[AsyncSession, Depends(get_session)],
 ) -> list[ExperimentResponse]:
-    return [
-        ExperimentResponse.model_validate(experiment) for experiment in service.list_experiments()
-    ]
+    return await repository.list_experiments(db)
 
 
 @router.get("/{model_name}", response_model=ExperimentResponse)
 async def get_experiment(
     model_name: str,
     current_user: Annotated[TokenData, Depends(get_current_user)],
-    service: Annotated[
-        ExperimentService,
-        Depends(get_experiment_service),
-    ],
+    db: Annotated[AsyncSession, Depends(get_session)],
+    model_version: str = Query(default="v1", min_length=1),
 ) -> ExperimentResponse:
-    try:
-        experiment = service.get_experiment(model_name)
-    except (ValueError, KeyError) as exc:
+    experiment = await repository.get_experiment(
+        db,
+        model_name,
+        model_version,
+    )
+
+    if experiment is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Experiment not found: {model_name}",
-        ) from exc
+            detail=f"Experiment not found: {model_name}/{model_version}",
+        )
 
-    return ExperimentResponse.model_validate(experiment)
+    return experiment

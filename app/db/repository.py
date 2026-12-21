@@ -11,7 +11,7 @@ from app.schemas import ExperimentResponse, StatsResponse
 async def save_experiments(db: AsyncSession, experiments: list[dict[str, object]]) -> None:
     for metadata in experiments:
         data = ExperimentResponse.model_validate(metadata)
-        model_version = metadata.get("model_version", "v1")
+        model_version = data.model_version
 
         experiment = await db.scalar(
             select(Experiment).where(
@@ -29,6 +29,50 @@ async def save_experiments(db: AsyncSession, experiments: list[dict[str, object]
         experiment.ndcg_100 = data.metrics.get("NDCG@100")
 
     await db.commit()
+
+
+def _experiment_to_response(experiment: Experiment) -> ExperimentResponse:
+    metrics = {
+        "NDCG@20": experiment.ndcg_20,
+        "NDCG@50": experiment.ndcg_50,
+        "NDCG@100": experiment.ndcg_100,
+    }
+    return ExperimentResponse.model_validate(
+        {
+            "model_name": experiment.model_name,
+            "model_version": experiment.model_version,
+            "parameters": experiment.parameters,
+            "metrics": {name: value for name, value in metrics.items() if value is not None},
+        }
+    )
+
+
+async def list_experiments(db: AsyncSession) -> list[ExperimentResponse]:
+    result = await db.scalars(
+        select(Experiment).order_by(
+            Experiment.model_name,
+            Experiment.model_version,
+        )
+    )
+    return [_experiment_to_response(experiment) for experiment in result.all()]
+
+
+async def get_experiment(
+    db: AsyncSession,
+    model_name: str,
+    model_version: str = "v1",
+) -> ExperimentResponse | None:
+    experiment = await db.scalar(
+        select(Experiment).where(
+            Experiment.model_name == model_name,
+            Experiment.model_version == model_version,
+        )
+    )
+
+    if experiment is None:
+        return None
+
+    return _experiment_to_response(experiment)
 
 
 async def save_prediction(
