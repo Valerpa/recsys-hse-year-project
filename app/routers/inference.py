@@ -1,6 +1,7 @@
+from time import perf_counter
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_user, require_role
@@ -14,35 +15,59 @@ from app.schemas import (
     StatsResponse,
     TokenData,
 )
+from app.services.prediction import RecSysService
 
 router = APIRouter(tags=["Inference"])
 
 
-async def get_recsys_service():
-    class DummyRecSysService:
-        async def predict(self, user_id: int, top_k: int, model_name: str) -> list[int]:
-            base = sum(ord(ch) for ch in model_name) % 100
-            return [base + i for i in range(1, top_k + 1)]
-
-    return DummyRecSysService()
+async def get_recsys_service(request: Request) -> RecSysService:
+    service = getattr(request.app.state, "prediction_service", None)
+    if not isinstance(service, RecSysService):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Recommendation service is not initialized",
+        )
+    return service
 
 
 @router.post("/forward", response_model=ForwardResponse)
 async def forward(
     payload: ForwardRequest,
     current_user: Annotated[TokenData, Depends(get_current_user)],
-    service=Depends(get_recsys_service),
+    service: Annotated[RecSysService, Depends(get_recsys_service)],
+    db: Annotated[AsyncSession, Depends(get_session)],
 ) -> ForwardResponse:
+    started = perf_counter()
+    if payload.model_name not in service.available_models():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "message": f"Unknown model: {payload.model_name}",
+                "available_models": service.available_models(),
+            },
+        )
+    inference_started = perf_counter()
     items = await service.predict(
         user_id=payload.user_id,
         top_k=payload.top_k,
         model_name=payload.model_name,
     )
-    return ForwardResponse(
+    inference_time_ms = (perf_counter() - inference_started) * 1000
+    response = ForwardResponse(
         user_id=payload.user_id,
         model_name=payload.model_name,
         recommendations=items,
     )
+    await repository.save_prediction(
+        db,
+        user_id=payload.user_id,
+        model_name=payload.model_name,
+        top_k=payload.top_k,
+        recommendations=items,
+        inference_time_ms=inference_time_ms,
+        response_time_ms=(perf_counter() - started) * 1000,
+    )
+    return response
 
 
 @router.get("/history", response_model=HistoryListResponse)

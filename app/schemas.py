@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from app.config import settings
 
@@ -25,7 +25,9 @@ class HealthResponse(BaseModel):
 class InfoResponse(BaseModel):
     app_name: str
     version: str
+    description: str
     default_model_name: str
+    available_models: list[str]
 
 
 class ForwardRequest(BaseModel):
@@ -37,7 +39,7 @@ class ForwardRequest(BaseModel):
 class ForwardResponse(BaseModel):
     user_id: int
     model_name: str
-    recommendations: list[int]
+    recommendations: list[str]
 
 
 class HistoryItem(BaseModel):
@@ -72,3 +74,9 @@ class StatsResponse(BaseModel):
     avg_response_ms: float | None
     p50_response_ms: float | None
     p90_response_ms: float | None
+
+
+class ExperimentResponse(BaseModel):
+    model_name: str
+    parameters: dict[str, JsonValue]
+    metrics: dict[str, float]
