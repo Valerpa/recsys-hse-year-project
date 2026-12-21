@@ -11,6 +11,7 @@ from app.schemas import (
     DeleteResponse,
     ForwardRequest,
     ForwardResponse,
+    HistoryItem,
     HistoryListResponse,
     StatsResponse,
     TokenData,
@@ -58,15 +59,18 @@ async def forward(
         model_name=payload.model_name,
         recommendations=items,
     )
-    await repository.save_prediction(
+    rows = await repository.save_prediction(
         db,
         user_id=payload.user_id,
         model_name=payload.model_name,
         top_k=payload.top_k,
         recommendations=items,
         inference_time_ms=inference_time_ms,
-        response_time_ms=(perf_counter() - started) * 1000,
     )
+    response_time_ms = (perf_counter() - started) * 1000
+    if rows:
+        await repository.update_response_time(db, rows, response_time_ms)
+
     return response
 
 
@@ -89,7 +93,7 @@ async def get_history(
     )
 
     return HistoryListResponse(
-        items=rows,
+        items=[HistoryItem.model_validate(row) for row in rows],
         total=total,
         limit=limit,
         offset=offset,

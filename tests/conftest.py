@@ -68,6 +68,7 @@ def client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Generator[TestCli
         ),
         encoding="utf-8",
     )
+    monkeypatch.setattr("app.main.Session", lambda: AsyncMock(spec=AsyncSession))
     app.dependency_overrides[get_session] = lambda: AsyncMock(spec=AsyncSession)
     with TestClient(app) as c:
         yield c

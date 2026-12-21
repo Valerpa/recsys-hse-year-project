@@ -6,6 +6,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.config import settings
+from app.db import repository
+from app.db.session import Session
 from app.ml.loader import load_models
 from app.routers import auth, experiments, inference, system
 from app.services.experiments import ExperimentService
@@ -28,6 +30,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings.ARTIFACTS_DIR,
         list(models),
     )
+    async with Session() as db:
+        await repository.save_experiments(db, experiment_service.list_experiments())
 
     app.state.prediction_service = prediction_service
     app.state.experiment_service = experiment_service
