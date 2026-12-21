@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 os.environ.setdefault("SECRET_KEY", "super-secret-dev-key-change-me-at-least-32-bytes")
 os.environ.setdefault("CUSTOMER_PASSWORD", "test-customer-password")
@@ -14,6 +15,7 @@ os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://test:test@localhost:
 
 from app.auth import create_access_token
 from app.config import settings
+from app.db.session import get_session
 from app.main import app
 from app.ml.inference import TopPopularModel
 
@@ -66,6 +68,8 @@ def client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Generator[TestCli
         ),
         encoding="utf-8",
     )
+    monkeypatch.setattr("app.main.Session", lambda: AsyncMock(spec=AsyncSession))
+    app.dependency_overrides[get_session] = lambda: AsyncMock(spec=AsyncSession)
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()

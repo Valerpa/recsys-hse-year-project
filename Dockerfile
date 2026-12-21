@@ -7,6 +7,8 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.17 /uv /uvx /bin/
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-install-project --no-dev
 COPY app ./app
+COPY alembic.ini ./
+COPY alembic ./alembic
 ENV PATH="/app/.venv/bin:$PATH"
 RUN useradd --uid 1000 --no-create-home appuser  \
     && mkdir -p /app/artifacts  \

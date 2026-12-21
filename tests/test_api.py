@@ -1,8 +1,11 @@
 from datetime import timedelta
+from unittest.mock import AsyncMock
 
 from fastapi.testclient import TestClient
 
 from app.auth import create_access_token
+from app.db import repository
+from app.db.models import Recommendation
 from app.main import app
 from app.services.prediction import RecSysService
 
@@ -75,7 +78,9 @@ def test_forward_422_validation_error(client, customer_token):
     assert response.status_code == 422
 
 
-def test_history_filter_and_pagination(client, customer_token):
+def test_history_filter_and_pagination(client, customer_token, monkeypatch):
+    row = Recommendation(id=1, user_id=42, model_name="top_popular", item_id="item_101", position=1)
+    monkeypatch.setattr(repository, "get_history", AsyncMock(return_value=([row], 2)))
     response = client.get(
         "/history",
         params={"user_id": 42, "limit": 1, "offset": 0},
