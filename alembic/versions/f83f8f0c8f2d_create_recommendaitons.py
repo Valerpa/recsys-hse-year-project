@@ -1,7 +1,7 @@
 """create recommendaitons
 
 Revision ID: f83f8f0c8f2d
-Revises: 
+Revises:
 Create Date: 2026-12-16 23:49:04.103760
 
 """
