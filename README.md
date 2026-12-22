@@ -18,6 +18,51 @@
 
 # Датасет [t-tech/T-ECD](https://huggingface.co/datasets/t-tech/T-ECD)
 
+# Сервис рекомендаций
+
+FastAPI-сервис: JWT-авторизация, три модели (`top_popular`, `svd`, `elsa`), история и статистика в PostgreSQL.
+
+## Быстрый старт
+
+```bash
+cp .env.example .env    # заполнить пароли и S3_*, см. "Установка зависимостей"
+docker compose up --build
+```
+
+Swagger UI: http://localhost:8000/docs
+
+## Пример запроса
+
+```bash
+# проверка, что сервис запущен
+curl http://localhost:8000/health
+
+# получить токен (пароль — CUSTOMER_PASSWORD из .env)
+TOKEN=\$(curl -s -X POST http://localhost:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username": "customer", "password": "<CUSTOMER_PASSWORD>"}' \
+  | python3 -c "import sys, json; print(json.load(sys.stdin)['access_token'])")
+
+# рекомендации
+curl -X POST http://localhost:8000/forward \
+  -H "Authorization: Bearer \$TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"user_id": 1, "top_k": 5, "model_name": "elsa"}'
+
+# история запросов и статистика
+curl -H "Authorization: Bearer \$TOKEN" "http://localhost:8000/history?limit=5"
+curl -H "Authorization: Bearer \$TOKEN" http://localhost:8000/stats
+```
+
+## Документация
+
+* [Установка зависимостей](docs/web.md#1-установка-зависимостей-через-uv)
+* [Запуск в Docker](docs/web.md#2-запуск-в-docker-основной-способ)
+* [Локальный запуск для разработки](docs/web.md#3-локальный-запуск-для-разработки)
+* [Swagger и авторизация](docs/web.md#4-swagger-и-openapi-схема)
+* [Эндпоинты](docs/web.md#5-реализованные-методы-эндпоинты)
+* [Проверка кода и тесты](docs/web.md#6-проверка-кода)
+
 # План работы на год:
 
 ## 1. Старт и планирование
@@ -101,4 +146,3 @@
 * Доклады команд по презентациям - о проделанной за год работе и результатах.
 
 ![recsys](/docs/img/dac6f5b7-0cbf-49ca-9f1b-a4b62423cff5.png)
-
